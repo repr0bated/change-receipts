@@ -1,0 +1,19 @@
+node_modules/
+.idea/
+.vscode/
+*.log
+.DS_Store
+.forge/
+recordings/
+verification-logs/
+
+# tsc emit dir (Forge deploy uses in-memory emit; keep this out of the tree)
+.forge-tsbuild/
+.env
+.env.*
+dist/
+build/
+out/
+coverage/
+*.pem
+*.key
