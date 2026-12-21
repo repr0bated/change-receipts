@@ -1,0 +1,153 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://repr0bated.github.io/change-receipts/schemas/receipt/v1.json",
+  "title": "Receipt",
+  "description": "Audit receipt for a proposed change: the input, schema version, result, and timestamp.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "receiptId",
+    "schemaVersion",
+    "timestamp",
+    "result",
+    "input"
+  ],
+  "properties": {
+    "receiptId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "schemaVersion": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Version identifier of the change-proposal schema used to validate the input."
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "result": {
+      "type": "string",
+      "enum": [
+        "accepted",
+        "rejected"
+      ]
+    },
+    "input": {
+      "description": "The proposed change as submitted, before or after light coercion. May fail schema validation.",
+      "type": "object"
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "event": {
+      "description": "Present only when the proposal was accepted.",
+      "type": "object"
+    },
+    "review": {
+      "description": "Human review for accepted high or critical risk receipts. Omitted on rejected receipts.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "not_required",
+            "pending",
+            "approved",
+            "declined"
+          ]
+        },
+        "decidedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "decidedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500
+        }
+      }
+    },
+    "integrity": {
+      "description": "Tamper-evidence for this receipt. hash covers the immutable body; reviewHash covers the current review.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "prevHash",
+        "hash"
+      ],
+      "properties": {
+        "prevHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "reviewHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "result": {
+            "const": "accepted"
+          }
+        },
+        "required": [
+          "result"
+        ]
+      },
+      "then": {
+        "required": [
+          "event"
+        ],
+        "not": {
+          "required": [
+            "errors"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "result": {
+            "const": "rejected"
+          }
+        },
+        "required": [
+          "result"
+        ]
+      },
+      "then": {
+        "required": [
+          "errors"
+        ],
+        "not": {
+          "required": [
+            "event"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://repr0bated.github.io/change-receipts/schemas/risk-policy/v1.json",
+  "title": "RiskPolicy",
+  "description": "Per-project or default policy for when a receipt needs human approval and who may decide.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["approvalFromRisk"],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "risk-policy/v1"
+    },
+    "approvalFromRisk": {
+      "type": "string",
+      "enum": ["medium", "high", "critical"],
+      "description": "Accepted receipts at this risk level or higher require a human decision. Default is high."
+    },
+    "allowedAccountIds": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "description": "If non-empty, only these Atlassian account ids may approve or decline."
+    },
+    "requirePermission": {
+      "type": "string",
+      "enum": ["none", "ADMINISTER_PROJECTS"],
+      "description": "If ADMINISTER_PROJECTS, the caller must have that Jira permission on the project."
+    }
+  }
+}

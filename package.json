@@ -1,0 +1,36 @@
+{
+  "name": "change-receipts",
+  "version": "2.50.0",
+  "private": true,
+  "description": "Forge app that schema-validates a proposed Jira change and writes an audit receipt.",
+  "license": "Apache-2.0",
+  "author": "Jeremy Hobson",
+  "type": "module",
+  "scripts": {
+    "generate": "node scripts/generate-types.mjs",
+    "test": "node --import tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "lint:forge": "forge lint",
+    "pretest": "npm run generate",
+    "verify:live": "bash scripts/verify-live.sh",
+    "verify:export": "node --import tsx scripts/verify-export.ts"
+  },
+  "dependencies": {
+    "@forge/api": "^4.0.0",
+    "@forge/bridge": "^5.0.0",
+    "@forge/kvs": "^1.0.0",
+    "@forge/react": "^11.0.0",
+    "@forge/resolver": "^1.6.0",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "@forge/cli": "^16.2.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^18.3.12",
+    "json-schema-to-typescript": "^15.0.4",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

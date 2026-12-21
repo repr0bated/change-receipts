@@ -1,0 +1,58 @@
+{
+  "issue": {
+    "summary": "Shared staging API token is still in use",
+    "description": "Several services still log in with one shared staging token. This issue is only a backdrop for recording a change receipt. Do not transition or assign it during the demo."
+  },
+  "prompts": {
+    "validHighRisk": "Record a change proposal on this issue. Summary: Rotate the staging API token. Risk: high. Confidence: 0.8. Reasons: The token is shared; Staging is reachable from the laptop network.",
+    "invalid": "Record a change proposal on this issue. Summary: Lower the log level. Risk: urgent. Confidence: 1.4. Reasons: The logs are noisy.",
+    "list": "Show the receipt trail for this issue.",
+    "repeat": "Record that same token rotation proposal again."
+  },
+  "expected": {
+    "validHighRisk": [
+      "result accepted",
+      "risk high",
+      "confidence 0.8",
+      "review pending",
+      "reasons include the token is shared"
+    ],
+    "invalid": [
+      "result rejected",
+      "riskLevel error (allowed: low, medium, high, critical)",
+      "confidence error (must be <= 1)"
+    ],
+    "panel": [
+      "decision access: can decide",
+      "approve: review approved by the reviewer in view",
+      "approve again: refused, nothing stored",
+      "another issue key: context_mismatch, nothing stored",
+      "export csv: 2 receipts",
+      "verify chain: ok"
+    ],
+    "projectPage": [
+      "count 2, pending 0",
+      "trend: 2 receipts on the recording day",
+      "export csv: 2 receipts",
+      "verify project chains: ok",
+      "another project key: context_mismatch"
+    ],
+    "projectFilters": [
+      "reviewer + recording day: 1 receipt (the approved one), saved as last-used",
+      "reload: last-used filters restored, still 1 receipt",
+      "clear filters: both receipts back"
+    ],
+    "policyPreview": [
+      "matrix: high and critical need a decision, low and medium no review",
+      "check without recording (prompt 1): would be accepted, pending, nothing recorded",
+      "check without recording (prompt 2): would be rejected, riskLevel and confidence errors",
+      "nothing stored or commented"
+    ]
+  },
+  "surfaces": {
+    "issueKey": "DEMO-12",
+    "projectKey": "DEMO",
+    "otherIssueKey": "SEC-1",
+    "otherProjectKey": "SEC"
+  }
+}

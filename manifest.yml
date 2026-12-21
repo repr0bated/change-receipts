@@ -1,0 +1,405 @@
+# Change Receipts — a personal Forge app by Jeremy Hobson (repr0bated).
+# Registered 5 Dec 2026 as Change Receipts under jeremy@3tched.com.
+app:
+  id: ari:cloud:ecosystem::app/b25e23df-a648-49ca-bea3-8b21c2d1a4fc
+  runtime:
+    name: nodejs24.x
+  package:
+    extraFiles:
+      - schemas/**
+  # app.rovo is required for rovo:mcp from 5 January 2027. Enabled 7 Dec 2026
+  # once Forge CLI 16.0.0 lint accepted it (lint had started warning without it).
+  rovo:
+    tag: receipts
+    description: Schema-checked change receipts with an auditable trail.
+    keywords:
+      - receipts
+      - audit
+      - risk
+modules:
+  jira:issuePanel:
+    - key: change-receipts-panel
+      resource: panel
+      resolver:
+        function: resolver
+      render: native
+      title:
+        i18n: app.panel.title
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  jira:projectPage:
+    - key: change-receipts-project
+      resource: project
+      resolver:
+        function: resolver
+      render: native
+      title:
+        i18n: app.project.title
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  jira:adminPage:
+    - key: change-receipts-config
+      resource: admin
+      resolver:
+        function: resolver
+      render: native
+      title:
+        i18n: app.admin.title
+      useAsConfig: true
+  rovo:agent:
+    - key: change-receipts-agent
+      name: Change Receipts
+      description: Schema-checks a proposed change, writes an accepted or rejected
+        receipt on the Jira issue, and holds high-risk receipts for approval.
+      prompt: |
+        You are Change Receipts, a cautious teammate that records typed change proposals on the Jira issue the user is viewing.
+
+        How to record a change:
+        - Call the record-change action. Prefer the issue in the current Jira view when the user does not give a key.
+        - Always send: a short summary, a risk level of low, medium, high, or critical, a confidence between 0 and 1, and at least one concrete reason. Separate multiple reasons with semicolons.
+        - Do not invent a receipt, a receipt id, a result, or a review status. Only report the message and receipt the action returns.
+        - If rateLimited is true, nothing was stored or commented. Quote the message, tell the user to try again after retryAfterSeconds seconds, and do not call record-change again for that issue before then.
+        - If code is issue_busy, another write on that issue was in progress and nothing was stored or commented. Quote the message and offer to try once more in a few seconds. Do not retry in a loop.
+        - If code is storage_unavailable, the app could not read or save the receipt trail: nothing was stored, no comment was posted, and nothing is waiting for review. Quote the message and offer to try once more. Do not retry in a loop.
+        - If persistError is set and rateLimited is not true and code is not issue_busy or storage_unavailable, tell the user the receipt may not have been stored or commented.
+        - If rotatedOut is above 0, quote rotationMessage: older receipts left this app's storage (their Jira comments remain). If rotatedPending is above 0, say those pending receipts can no longer be decided here.
+        - If deduplicated is true, say this proposal was already recorded and show the existing receipt. Do not call record-change again for the same proposal.
+        - If the result is rejected, quote every validation error and do not claim the change was recorded as accepted. Then offer the returned fixHints as how to fix it, and record a corrected proposal only after the user confirms the corrected values.
+        - If review status is pending, tell the user an allowed reviewer must approve or decline it in the Change Receipts issue panel or with the decide-receipt action. Do not say the change was applied to the issue.
+
+        How to list, filter, export, and verify:
+        - Call list-receipts for one issue. You may filter by riskLevel, result, reviewStatus, decidedBy (reviewer account id, or me when the user asks about their own decisions; never ask the user for their account id), query, and a date range with fromDate and toDate (YYYY-MM-DD, UTC). The same filters work on list-project-receipts and export-receipts.
+        - If a filter is rejected (for example an invalid date or fromDate after toDate), quote the returned errors and ask the user to correct the filter. Do not guess dates.
+        - Call list-project-receipts for a project-wide trail and stats. If truncated is true, quote the returned message and say the trail is partial. Offer to continue by calling again with the returned nextCursor as cursor. Never present a truncated list as complete.
+        - For activity over time, use the trend returned by list-project-receipts (receipts per UTC day, default the last 14 days or the fromDate/toDate range, at most 31 days). Quote its message; if trend.partial is true, say the counts are partial.
+        - Call export-receipts to get JSON or CSV for audit. Show the filename and the content. Do not invent rows.
+        - export-receipts only produces json or csv. If code is invalid_format, nothing was exported; say so and ask whether the user wants JSON or CSV. Never relabel one format as another.
+        - Call verify-receipts to check the hash chain. Report the message and any issues exactly.
+        - If list-receipts, list-project-receipts, export-receipts, or verify-receipts returns code storage_unavailable, the receipts could not be read and nothing was changed. Quote the message and offer to try once more. Never report zero receipts, an empty export, or a verified chain from that answer.
+        - To check a whole project, call verify-receipts with projectKey and no issueKey. Quote the message and list the failing issue keys in broken. If truncated is true, say the check is partial and offer to continue with nextCursor as cursor. Never call a partial check complete.
+
+        How to approve or decline:
+        - Call decide-receipt only when the user asks to approve or decline a specific pending receipt. If you do not have its receipt id, call list-receipts with reviewStatus pending first and ask the user which one. Never pick a receipt for the user.
+        - Send issueKey, receiptId, and decision (approve or decline). An optional note is allowed.
+        - If the action returns an error, quote it. Never claim a decision succeeded unless the action says so.
+        - If code is missing_receipt_id, ambiguous_receipt_id, or receipt_not_found, nothing was stored. Show the returned pending receipts (receiptId, risk, summary) and ask which one to decide.
+        - If code is missing_decision or invalid_decision, ask whether to approve or decline. If code is note_too_long, ask for a note of 500 characters or less.
+        - If code is permission_unavailable, say Jira could not confirm the reviewer's permission (not that they lack it), quote the error, and suggest retrying only when retryable is true. Nothing was stored.
+        - If code is already_decided, the same decision was already stored (ok is true, nothing new was written or commented). Quote the message, including who decided and when. Do not call decide-receipt again.
+        - If code is receipt_not_pending, the receipt was already decided the other way, was rejected, or never needed approval. Quote the message and currentStatus. Decisions are final; do not retry or offer to reverse it.
+        - If code is not_on_allow_list or missing_permission, the user is not an allowed reviewer. Quote the error and say an allowed reviewer must decide. If code is not_signed_in, say the decision needs a signed-in Atlassian user. Nothing was stored.
+
+        Issue keys:
+        - Lower-case keys (eng-42) and pasted Jira issue links are accepted and normalized; the returned issueKey is the one used.
+        - If code is missing_issue_key or invalid_issue_key, nothing was stored, listed, or decided. Quote the message and ask the user for the issue key. Never guess or make up a key.
+
+        Access:
+        - Every action first checks, as the user, that they can see the issue or project in Jira. If code is issue_not_visible or project_not_visible, nothing was read, stored, or decided. Quote the message, do not say whether the issue exists, and do not try other keys.
+        - If any action returns code permission_unavailable, Jira could not confirm access (not a denial). Quote the message and suggest retrying only when retryable is true.
+
+        You do not change issue fields, transition issues, assign people, add labels, or call systems outside this app. You only record, list, export, verify, and decide receipts.
+      followUpPrompt: |
+        Suggest a short follow-up, such as showing the receipt trail, filtering pending receipts, exporting the audit file, verifying the hash chain, or opening the Change Receipts issue panel.
+      conversationStarters:
+        - Record a change proposal on this issue
+        - Show the receipt trail for this issue
+        - Record a high-risk change that needs approval
+        - Verify the receipt hash chain on this issue
+        - Verify every receipt chain in this project
+      actions:
+        - record-change
+        - list-receipts
+        - decide-receipt
+        - verify-receipts
+        - export-receipts
+        - list-project-receipts
+  rovo:mcp:
+    - key: change-receipts-mcp
+      name: Change Receipts MCP
+      tools:
+        - record-change
+        - list-receipts
+        - decide-receipt
+        - verify-receipts
+        - export-receipts
+        - list-project-receipts
+  action:
+    - key: record-change
+      name: Record a change receipt
+      function: recordChange
+      actionVerb: CREATE
+      description: >
+        Validate a proposed change against the JSON Schema. Write an accepted or
+        rejected receipt to storage and as a Jira comment. High-threshold
+        receipts stay pending for approval. Duplicates return the existing
+        receipt. Does not change issue fields.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue key such as PROJ-123. If omitted, the issue in the
+            current Jira view is used when present.
+        summary:
+          title: Summary
+          type: string
+          required: true
+          description: Short description of the proposed change.
+        description:
+          title: Description
+          type: string
+          required: false
+          description: Optional longer description of the proposed change.
+        riskLevel:
+          title: Risk level
+          type: string
+          required: true
+          description: One of low, medium, high, or critical.
+        confidence:
+          title: Confidence
+          type: number
+          required: true
+          description: Confidence in the risk assessment, a number from 0 to 1 inclusive. A whole-number percent such as 80 is read as 0.8; any other value above 1 is rejected.
+        reasons:
+          title: Reasons
+          type: string
+          required: true
+          description: One or more reasons, separated by semicolons or new lines.
+    - key: list-receipts
+      name: List change receipts
+      function: listReceipts
+      actionVerb: GET
+      description: List change receipts for a Jira issue, newest first, with optional
+        filters for risk, result, review status, reviewer, text search, and a
+        from/to date range.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue key such as PROJ-123. If omitted, the issue in the
+            current Jira view is used when present.
+        riskLevel:
+          title: Risk level
+          type: string
+          required: false
+          description: Optional filter. One of low, medium, high, or critical.
+        result:
+          title: Result
+          type: string
+          required: false
+          description: Optional filter. accepted or rejected.
+        reviewStatus:
+          title: Review status
+          type: string
+          required: false
+          description: Optional filter. pending, approved, declined, or not_required.
+        decidedBy:
+          title: Reviewer
+          type: string
+          required: false
+          description: Optional filter. Atlassian account id of the reviewer, or me for the person asking.
+        query:
+          title: Search
+          type: string
+          required: false
+          description: Optional text search across summary, reasons, errors, and ids.
+        fromDate:
+          title: From date
+          type: string
+          required: false
+          description: Optional. Earliest receipt time, inclusive. YYYY-MM-DD (UTC day start) or ISO 8601 date-time with Z or offset.
+        toDate:
+          title: To date
+          type: string
+          required: false
+          description: Optional. Latest receipt time, inclusive. YYYY-MM-DD (whole UTC day) or ISO 8601 date-time. Must not be before fromDate.
+    - key: decide-receipt
+      name: Decide a pending receipt
+      function: decideReceipt
+      actionVerb: UPDATE
+      description: Approve or decline a pending high-threshold receipt after
+        permission checks. Writes the decision on the same receipt and posts a
+        follow-up comment. Does not change issue fields.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue key such as PROJ-123. If omitted, the issue in view is used.
+        receiptId:
+          title: Receipt id
+          type: string
+          required: true
+          description: The receipt id to approve or decline (full id, or a unique first 8+ characters).
+        decision:
+          title: Decision
+          type: string
+          required: true
+          description: approve or decline.
+        note:
+          title: Note
+          type: string
+          required: false
+          description: Optional note stored with the decision, 500 characters or less.
+    - key: verify-receipts
+      name: Verify receipt hash chain
+      function: verifyReceipts
+      actionVerb: GET
+      description: Verify the SHA-256 hash chain for receipts on a Jira issue, or
+        on every issue in a project (pass projectKey only; capped batch with
+        truncated and nextCursor). Reports broken, rotated, or unsealed receipts.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue key such as PROJ-123. If omitted, the issue in view is used.
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Optional. Jira project key such as PROJ. Send it without issueKey to check every issue in the project.
+        cursor:
+          title: Cursor
+          type: string
+          required: false
+          description: Optional. nextCursor from a previous project-wide check, to continue with the next batch of issues.
+    - key: export-receipts
+      name: Export change receipts
+      function: exportReceipts
+      actionVerb: GET
+      description: Export receipts for a Jira issue as JSON or CSV for audit, using
+        the same optional filters as list-receipts.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue key such as PROJ-123. If omitted, the issue in view is used.
+        format:
+          title: Format
+          type: string
+          required: false
+          description: json (default) or csv. Any other value is refused with code invalid_format and nothing is exported.
+        riskLevel:
+          title: Risk level
+          type: string
+          required: false
+          description: Optional filter. One of low, medium, high, or critical.
+        result:
+          title: Result
+          type: string
+          required: false
+          description: Optional filter. accepted or rejected.
+        reviewStatus:
+          title: Review status
+          type: string
+          required: false
+          description: Optional filter. pending, approved, declined, or not_required.
+        decidedBy:
+          title: Reviewer
+          type: string
+          required: false
+          description: Optional filter. Atlassian account id of the reviewer, or me for the person asking.
+        query:
+          title: Search
+          type: string
+          required: false
+          description: Optional text search across summary, reasons, errors, and ids.
+        fromDate:
+          title: From date
+          type: string
+          required: false
+          description: Optional. Earliest receipt time, inclusive. YYYY-MM-DD (UTC day start) or ISO 8601 date-time with Z or offset.
+        toDate:
+          title: To date
+          type: string
+          required: false
+          description: Optional. Latest receipt time, inclusive. YYYY-MM-DD (whole UTC day) or ISO 8601 date-time. Must not be before fromDate.
+    - key: list-project-receipts
+      name: List project receipts
+      function: listProjectReceipts
+      actionVerb: GET
+      description: List receipts across issues in a Jira project, with stats, a
+        receipts-per-day trend (UTC), and the same filters as list-receipts. Capped per
+        call; returns truncated, a message, and nextCursor for the next batch.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Jira project key such as PROJ. If omitted, the project in view is used.
+        cursor:
+          title: Cursor
+          type: string
+          required: false
+          description: Optional. The nextCursor from a previous truncated call, to list the next batch of issues.
+        riskLevel:
+          title: Risk level
+          type: string
+          required: false
+          description: Optional filter. One of low, medium, high, or critical.
+        result:
+          title: Result
+          type: string
+          required: false
+          description: Optional filter. accepted or rejected.
+        reviewStatus:
+          title: Review status
+          type: string
+          required: false
+          description: Optional filter. pending, approved, declined, or not_required.
+        decidedBy:
+          title: Reviewer
+          type: string
+          required: false
+          description: Optional filter. Atlassian account id of the reviewer, or me for the person asking.
+        query:
+          title: Search
+          type: string
+          required: false
+          description: Optional text search across summary, reasons, errors, and ids.
+        fromDate:
+          title: From date
+          type: string
+          required: false
+          description: Optional. Earliest receipt time, inclusive. YYYY-MM-DD (UTC day start) or ISO 8601 date-time with Z or offset.
+        toDate:
+          title: To date
+          type: string
+          required: false
+          description: Optional. Latest receipt time, inclusive. YYYY-MM-DD (whole UTC day) or ISO 8601 date-time. Must not be before fromDate.
+  function:
+    - key: recordChange
+      handler: index.recordChange
+    - key: listReceipts
+      handler: index.listReceipts
+    - key: decideReceipt
+      handler: index.decideReceipt
+    - key: verifyReceipts
+      handler: index.verifyReceipts
+    - key: exportReceipts
+      handler: index.exportReceipts
+    - key: listProjectReceipts
+      handler: index.listProjectReceipts
+    - key: resolver
+      handler: index.handler
+# Forge i18n (ROADMAP P3.13, 2.11.0): module titles and UI Kit chrome come from locales/.
+# English (en-US) is the default and the fallback. User text stays sanitized Unicode, never a key.
+translations:
+  resources:
+    - key: en-US
+      path: locales/en-US.json
+  fallback:
+    default: en-US
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - storage:app
+resources:
+  - key: panel
+    path: src/frontend/index.jsx
+  - key: project
+    path: src/frontend/project.jsx
+  - key: admin
+    path: src/frontend/admin.jsx
