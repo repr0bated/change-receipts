@@ -1,0 +1,95 @@
+/**
+ * Pure i18n helpers for the UI Kit chrome (ROADMAP P3.13). No React, no Forge imports, so they are unit-tested in Node.
+ *
+ * - Catalog: nested JSON in locales/<locale>.json (Forge `translations` in manifest.yml). English (en-US) is the default.
+ * - Forge's own `t(key, defaultValue)` has no interpolation, so `{name}` placeholders are filled here.
+ * - Only app chrome is translated. User text (summaries, reasons, errors, ids) is passed in as a value and never
+ *   used as a key or template, and Jira comments stay server-built ADF with sanitized Unicode text.
+ */
+
+const PLACEHOLDER = /\{([A-Za-z0-9_]+)\}/g;
+
+/** Dot-path lookup in a nested catalog. Returns the string or null. */
+export const lookup = (catalog, key) => {
+  if (!catalog || typeof key !== 'string' || !key) {
+    return null;
+  }
+  if (typeof catalog[key] === 'string') {
+    return catalog[key];
+  }
+  let node = catalog;
+  for (const part of key.split('.')) {
+    if (!node || typeof node !== 'object' || !Object.prototype.hasOwnProperty.call(node, part)) {
+      return null;
+    }
+    node = node[part];
+  }
+  return typeof node === 'string' ? node : null;
+};
+
+/** Fill `{name}` placeholders. Unknown or null values leave the placeholder visible so a missing value is obvious. */
+export const format = (template, vars) => {
+  if (typeof template !== 'string') {
+    return '';
+  }
+  if (!vars || typeof vars !== 'object') {
+    return template;
+  }
+  return template.replace(PLACEHOLDER, (match, name) =>
+    Object.prototype.hasOwnProperty.call(vars, name) && vars[name] !== null && vars[name] !== undefined
+      ? String(vars[name])
+      : match,
+  );
+};
+
+/** English plural rule: exactly 1 → `.one`, anything else → `.other`. */
+export const pluralKey = (key, count) => `${key}.${count === 1 ? 'one' : 'other'}`;
+
+/** Placeholder names used in a template, sorted and unique. */
+export const placeholdersOf = (template) =>
+  typeof template === 'string' ? [...new Set([...template.matchAll(PLACEHOLDER)].map((m) => m[1]))].sort() : [];
+
+/** Every leaf key of a nested catalog as dot paths. */
+export const catalogKeys = (catalog, prefix = '') => {
+  const keys = [];
+  for (const [name, value] of Object.entries(catalog || {})) {
+    const path = prefix ? `${prefix}.${name}` : name;
+    if (value && typeof value === 'object') {
+      keys.push(...catalogKeys(value, path));
+    } else {
+      keys.push(path);
+    }
+  }
+  return keys;
+};
+
+/**
+ * Build `t(key, vars)` and `t.plural(key, count, vars)`.
+ * `catalog` is the bundled English catalog (always available, so the UI never shows raw keys while Forge loads
+ * translations or if loading fails). `forgeT` is Forge's translation function once ready, or null.
+ *
+ * @param {object} catalog
+ * @param {((key: string, fallback: string) => string) | null} [forgeT]
+ */
+export const createT = (catalog, forgeT = null) => {
+  const t = (key, vars) => {
+    const fallback = lookup(catalog, key) ?? key;
+    let raw = fallback;
+    if (typeof forgeT === 'function') {
+      try {
+        const translated = forgeT(key, fallback);
+        raw = typeof translated === 'string' && translated.length > 0 ? translated : fallback;
+      } catch {
+        raw = fallback;
+      }
+    }
+    return format(raw, vars);
+  };
+  t.plural = (key, count, vars) => t(pluralKey(key, count), { count, ...(vars || {}) });
+  /** Display label for a known data value (risk, result, review status); unknown values pass through unchanged. */
+  t.value = (prefix, value) => {
+    const raw = value === null || value === undefined ? '' : String(value);
+    return raw && lookup(catalog, `${prefix}.${raw}`) !== null ? t(`${prefix}.${raw}`) : raw;
+  };
+  return t;
+};
