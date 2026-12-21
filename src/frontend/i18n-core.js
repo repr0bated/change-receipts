@@ -9,6 +9,9 @@
 
 const PLACEHOLDER = /\{([A-Za-z0-9_]+)\}/g;
 
+/** A bare dotted translation key such as `ui.project.headingFor`. */
+const KEY_LIKE = /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)+$/;
+
 /** Dot-path lookup in a nested catalog. Returns the string or null. */
 export const lookup = (catalog, key) => {
   if (!catalog || typeof key !== 'string' || !key) {
@@ -78,7 +81,18 @@ export const createT = (catalog, forgeT = null) => {
     if (typeof forgeT === 'function') {
       try {
         const translated = forgeT(key, fallback);
-        raw = typeof translated === 'string' && translated.length > 0 ? translated : fallback;
+        // Forge can report "ready" yet hand back the key itself when it could not resolve the key
+        // (seen live on the production project page, 21 Dec 2026: labels rendered as "ui.project.headingFor").
+        // Treat the raw key, a blank string, or a non-string as unresolved and use the bundled English.
+        const unresolved =
+          typeof translated !== 'string' ||
+          translated.trim().length === 0 ||
+          translated === key ||
+          // Another unresolved key (e.g. the plural base "ui.project.statsTotal" for "...statsTotal.other").
+          // No English catalog value is a bare dotted key, so this never hides a real translation.
+          (KEY_LIKE.test(translated.trim()) && lookup(catalog, translated.trim()) === null &&
+            /^(ui|app)\./.test(translated.trim()));
+        raw = unresolved ? fallback : translated;
       } catch {
         raw = fallback;
       }

@@ -176,3 +176,46 @@ test('offline verify hint is localized and gated to JSON exports in both panels'
     assert.match(src, /ui.common.exportVerifyHint/);
   }
 });
+
+test('createT: Forge returning the raw key (ready but unresolved) falls back to bundled English', () => {
+  // Live bug, production project page, 21 Dec 2026: Forge t() returned keys such as "ui.project.headingFor".
+  const rawKey = createT(en, (key: string) => key);
+  assert.equal(rawKey('ui.project.headingFor', { projectKey: 'MOBL' }), 'Change receipts for MOBL');
+  assert.equal(rawKey('ui.project.statsHeading'), 'Stats');
+  assert.equal(rawKey('ui.project.trendChartTitle', { from: '2026-12-08', to: '2026-12-21' }),
+    'Receipts per day, 2026-12-08 to 2026-12-21 (UTC)');
+  assert.equal(rawKey('ui.project.threshold', { level: rawKey.value('ui.common.risk', 'high') }),
+    format(lookup(en, 'ui.project.threshold')!, { level: 'high' }));
+  assert.equal(rawKey('ui.common.riskLozenge', { level: rawKey.value('ui.common.risk', 'low') }),
+    format(lookup(en, 'ui.common.riskLozenge')!, { level: 'low' }));
+  assert.equal(rawKey('ui.common.reviewLozenge', { status: rawKey.value('ui.common.review', 'approved') }),
+    format(lookup(en, 'ui.common.reviewLozenge')!, { status: 'approved' }));
+  assert.equal(rawKey('ui.common.receiptId', { id: 'r-1' }), format(lookup(en, 'ui.common.receiptId')!, { id: 'r-1' }));
+  assert.equal(rawKey('ui.people.approvedBy', { name: 'Jeremy' }).includes('ui.'), false);
+
+  // Every catalog key used by the project page renders English, never the key.
+  for (const key of catalogKeys(en).filter((k: string) => k.startsWith('ui.'))) {
+    const out = rawKey(key);
+    assert.equal(out, lookup(en, key), key);
+  }
+
+  // Plurals: the suffixed key comes back raw.
+  assert.equal(rawKey.plural('ui.project.statsTotal', 1), '1 receipt');
+  assert.equal(rawKey.plural('ui.project.statsTotal', 4), '4 receipts');
+
+  // Forge returns the unsuffixed plural base, or whitespace, or a non-string.
+  const baseKey = createT(en, (key: string) => key.replace(/\.(one|other)$/, ''));
+  assert.equal(baseKey.plural('ui.project.statsTotal', 2), '2 receipts');
+  const spaces = createT(en, () => '   ');
+  assert.equal(spaces('ui.project.statsHeading'), 'Stats');
+  const nonString = createT(en, () => undefined as unknown as string);
+  assert.equal(nonString('ui.project.statsHeading'), 'Stats');
+
+  // A real Forge translation is still used.
+  const german = createT(en, (key: string) => (key === 'ui.project.statsHeading' ? 'Statistik' : key));
+  assert.equal(german('ui.project.statsHeading'), 'Statistik');
+  assert.equal(german('ui.project.headingFor', { projectKey: 'MOBL' }), 'Change receipts for MOBL');
+
+  // Unknown key: nothing better than the key exists, so it stays visible (unchanged behavior).
+  assert.equal(rawKey('ui.nope.missing'), 'ui.nope.missing');
+});

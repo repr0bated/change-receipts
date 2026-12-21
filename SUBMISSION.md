@@ -4,12 +4,12 @@ Change Receipts
 Tagline
 Schema-check a proposed Jira change, leave an auditable receipt, and hold high-risk ones for approval.
 
-Current version: 2.50.0 (Forge app id ari:cloud:ecosystem::app/b25e23df-a648-49ca-bea3-8b21c2d1a4fc). Personal work by Jeremy Hobson (GitHub: repr0bated). License: Apache-2.0.
+Current version: 2.51.0 (Forge app id ari:cloud:ecosystem::app/b25e23df-a648-49ca-bea3-8b21c2d1a4fc). Personal work by Jeremy Hobson (GitHub: repr0bated). License: Apache-2.0.
 
 One-paragraph description
 Change Receipts is a Forge app for Jira that records a proposed change only after it passes a JSON Schema check. You give it an issue key, a summary, a risk level, a confidence score, and the reasons. If the proposal is valid, the app writes a receipt with the input, the schema version, an accepted result, and a timestamp, both as a Jira comment and in Forge storage, and it keeps a typed event with the risk, confidence, and reasons. Receipts at or above the project approval threshold stay pending until an allowed reviewer approves or declines them in the issue panel or through a Rovo action. If the proposal is invalid, the app rejects it and writes a rejected receipt that lists the schema errors. Every stored receipt is sealed into a SHA-256 hash chain, so later edits to stored receipts show up when the chain is verified. A Rovo agent can record, list, filter, export, verify, and decide receipts through six actions (record-change, list-receipts, decide-receipt, verify-receipts, export-receipts, list-project-receipts). The issue panel and a project page show the trail with stats, a receipts-per-day chart, filters, JSON or CSV export, and chain verification, and the same six actions are exposed as tools through a rovo:mcp module (Change Receipts MCP) for other agents. I built this as a personal project for Codegeist 2026.
 
-What it does (features in 2.50.0)
+What it does (features in 2.51.0)
 - Rovo agent (rovo:agent, Change Receipts) with six Rovo actions:
   - record-change: builds a proposal from the agent's fields, validates it against the change-proposal JSON Schema, and writes an accepted or rejected receipt to Forge storage and as a Jira comment. Identical proposals return the existing receipt instead of a duplicate. Lower-case keys and pasted issue links are accepted; percent confidence and semicolon-separated reasons are normalized, but coercion never makes an invalid proposal valid.
   - list-receipts: the issue's trail, newest first, filterable by risk, result, review status, reviewer, text, and a From/To date range.
@@ -56,7 +56,13 @@ Technology requirement
 This is a Forge app. Its manifest declares a rovo:agent, six official Rovo action modules, a rovo:mcp module, a jira:issuePanel, a jira:projectPage, a jira:adminPage (the Configure page), and Forge functions on the nodejs24.x runtime. It integrates with Jira (comments, permission and visibility checks through the Jira REST API as the user) and Rovo, and it uses Forge storage for the receipt trail and the risk policy. Scopes are read:jira-work, write:jira-work, and storage:app. It installs on a Jira Cloud site through a Forge share link and does not depend on a server I host.
 
 Installation link
-[Pending: the Forge Sharing install link from the developer console. Not created yet.]
+https://developer.atlassian.com/console/install/b25e23df-a648-49ca-bea3-8b21c2d1a4fc?signature=AYABeHzvEY%2Bt3IgvUTfbO2EWBZ0AAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucB2Be6q5%2F9%2Bs29wBy%2BkQCR7AAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDFRdk%2F3LpVQLSXdt%2FwIBEIA78%2B31jIQCd8inlgtSBa8YnmlJYHxUbHV93oLiYPHQPfLjBunQ7i0yqoa3OjxXjeP6Ih6tWImzNwfp%2BrgAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgH6JmsCaGUTgG24SEN%2BoYEeAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMQsQ1%2FSWa1o%2FRWQnTAgEQgDt4GMqWkH2%2BB50r9crN4Ib21Iwx3fYyFBgycmAYBt8folCoxRP0u7ElqJvr%2B4xcryz7iiIk1h3nl7Q6PgAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAVGP0q0bvSYt7RWOBjmdnNwAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAyCg17RGnPD%2Bq2IXhwCARCAO3OzaSdAioLLi1WCfFBtPBlqi03Ad%2Be2lw87St1iRZ9Mit%2BGXwXjIvBQRKkyotG8AQRnEa4oJc0fX8bXAgAAAAAMAAAQAAAAAAAAAAAAAAAAAIfiFPibVluJOtin4pPJpnD%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADKqKeyXw4LdoRRtiNFAANxJZUoS6h3QEnI2Oj0SPd7H1j1yu7zVbp27QyNhwEFBTRe3GU5s2oqYgeoOvasUDavDcVM%3D&product=jira
+
+Source code
+https://github.com/repr0bated/change-receipts
+
+Privacy policy
+https://github.com/repr0bated/change-receipts/blob/main/PRIVACY.md
 
 Demo video
 [Pending: public YouTube URL, under five minutes, recorded from DEMO_PLAN.md.]
