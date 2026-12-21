@@ -46,4 +46,20 @@ writeFileSync(
   `${banner}\n${schemaExports.join("\n\n")}\n`,
   "utf8",
 );
-console.log("Wrote src/generated/types.ts and src/generated/schemas.ts");
+// Bundled English catalog for the UI Kit frontends, as a plain ESM module.
+// Forge's UI Kit bundler did not turn a direct import of ../../locales/en-US.json into a plain nested
+// object (seen live on 2.51.0: "ui.admin.loading" and "not_required" rendered raw), so the frontend
+// imports this generated module instead. locales/en-US.json stays the single source of truth.
+const enUSCatalog = JSON.parse(readFileSync(join(root, "locales", "en-US.json"), "utf8"));
+const enUSBanner = `/* eslint-disable */
+/**
+ * Generated from /locales/en-US.json. Do not edit by hand.
+ * Run: npm run generate
+ */
+`;
+writeFileSync(
+  join(outDir, "en-us.js"),
+  `${enUSBanner}\nexport const enUS = ${JSON.stringify(enUSCatalog, null, 2)};\n`,
+  "utf8",
+);
+console.log("Wrote src/generated/types.ts, src/generated/schemas.ts, and src/generated/en-us.js");

@@ -4,12 +4,12 @@ Change Receipts
 Tagline
 Schema-check a proposed Jira change, leave an auditable receipt, and hold high-risk ones for approval.
 
-Current version: 2.51.0 (Forge app id ari:cloud:ecosystem::app/b25e23df-a648-49ca-bea3-8b21c2d1a4fc). Personal work by Jeremy Hobson (GitHub: repr0bated). License: Apache-2.0.
+Current version: 2.52.0 (Forge app id ari:cloud:ecosystem::app/b25e23df-a648-49ca-bea3-8b21c2d1a4fc). Personal work by Jeremy Hobson (GitHub: repr0bated). License: Apache-2.0.
 
 One-paragraph description
 Change Receipts is a Forge app for Jira that records a proposed change only after it passes a JSON Schema check. You give it an issue key, a summary, a risk level, a confidence score, and the reasons. If the proposal is valid, the app writes a receipt with the input, the schema version, an accepted result, and a timestamp, both as a Jira comment and in Forge storage, and it keeps a typed event with the risk, confidence, and reasons. Receipts at or above the project approval threshold stay pending until an allowed reviewer approves or declines them in the issue panel or through a Rovo action. If the proposal is invalid, the app rejects it and writes a rejected receipt that lists the schema errors. Every stored receipt is sealed into a SHA-256 hash chain, so later edits to stored receipts show up when the chain is verified. A Rovo agent can record, list, filter, export, verify, and decide receipts through six actions (record-change, list-receipts, decide-receipt, verify-receipts, export-receipts, list-project-receipts). The issue panel and a project page show the trail with stats, a receipts-per-day chart, filters, JSON or CSV export, and chain verification, and the same six actions are exposed as tools through a rovo:mcp module (Change Receipts MCP) for other agents. I built this as a personal project for Codegeist 2026.
 
-What it does (features in 2.51.0)
+What it does (features in 2.52.0)
 - Rovo agent (rovo:agent, Change Receipts) with six Rovo actions:
   - record-change: builds a proposal from the agent's fields, validates it against the change-proposal JSON Schema, and writes an accepted or rejected receipt to Forge storage and as a Jira comment. Identical proposals return the existing receipt instead of a duplicate. Lower-case keys and pasted issue links are accepted; percent confidence and semicolon-separated reasons are normalized, but coercion never makes an invalid proposal valid.
   - list-receipts: the issue's trail, newest first, filterable by risk, result, review status, reviewer, text, and a From/To date range.

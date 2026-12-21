@@ -1,6 +1,8 @@
 import React, { useMemo } from 'react';
 import { I18nProvider, useTranslation } from '@forge/react';
-import en from '../../locales/en-US.json';
+// Generated from locales/en-US.json by `npm run generate`. A direct .json import from outside src/ was not
+// bundled as a plain catalog object by Forge's UI Kit bundler (seen live on 2.51.0).
+import { enUS as en } from '../generated/en-us';
 import { createT } from './i18n-core';
 
 /** English translator from the bundled catalog, for code outside React components. */

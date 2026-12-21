@@ -2,7 +2,7 @@
 
 A personal Atlassian Forge app by Jeremy Hobson (repr0bated). Licensed Apache-2.0.
 
-Current version: 2.51.0, deployed to the Forge development and production environments (app id `ari:cloud:ecosystem::app/b25e23df-a648-49ca-bea3-8b21c2d1a4fc`) and installed on the free developer site one-atlas-g0d0a.atlassian.net. It has not been submitted yet; `LIVE_STATUS.md` records what has and has not been verified live.
+Current version: 2.52.0, deployed to the Forge development and production environments (app id `ari:cloud:ecosystem::app/b25e23df-a648-49ca-bea3-8b21c2d1a4fc`) and installed on the free developer site one-atlas-g0d0a.atlassian.net. It has not been submitted yet; `LIVE_STATUS.md` records what has and has not been verified live.
 
 Source: [github.com/repr0bated/change-receipts](https://github.com/repr0bated/change-receipts). Privacy policy: [PRIVACY.md](https://github.com/repr0bated/change-receipts/blob/main/PRIVACY.md).
 

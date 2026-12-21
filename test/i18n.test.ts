@@ -219,3 +219,47 @@ test('createT: Forge returning the raw key (ready but unresolved) falls back to 
   // Unknown key: nothing better than the key exists, so it stays visible (unchanged behavior).
   assert.equal(rawKey('ui.nope.missing'), 'ui.nope.missing');
 });
+
+// 2.52.0: live bug on 2.51.0. Importing ../../locales/en-US.json directly was not bundled by Forge's UI Kit
+// bundler as a plain nested catalog, so while loading the admin page showed "ui.admin.loading" and the project
+// page review-status filter showed "not_required". The frontend now imports a generated ESM catalog module.
+test('src/generated/en-us.js is generated from locales/en-US.json and matches it exactly (drift check)', async () => {
+  const generated = await import('../src/generated/en-us.js');
+  assert.deepEqual(generated.enUS, en);
+  const text = readFileSync(join(root, 'src/generated/en-us.js'), 'utf8');
+  assert.match(text, /Generated from \/locales\/en-US\.json\. Do not edit by hand\./);
+  assert.match(text, /\nexport const enUS = \{/);
+  assert.equal('default' in generated, false, 'catalog must be a named export, not a default export');
+});
+
+test('createT(enUS, null): bundled English while Forge i18n is not ready, never the raw key or value', async () => {
+  const { enUS } = await import('../src/generated/en-us.js');
+  const loading = createT(enUS, null);
+  assert.equal(loading('ui.admin.loading'), 'Loading default policy…');
+  assert.notEqual(loading('ui.admin.loading'), 'ui.admin.loading');
+  assert.equal(loading.value('ui.common.review', 'not_required'), 'not required');
+  assert.notEqual(loading.value('ui.common.review', 'not_required'), 'not_required');
+});
+
+test('createT({ default: enUS }, null) unwraps a module namespace object for keys and t.value', async () => {
+  const { enUS } = await import('../src/generated/en-us.js');
+  const wrapped = createT({ default: enUS }, null);
+  assert.equal(wrapped('ui.admin.loading'), 'Loading default policy…');
+  assert.equal(wrapped.value('ui.common.review', 'not_required'), 'not required');
+  assert.equal(lookup({ default: enUS }, 'ui.admin.loading'), 'Loading default policy…');
+  // Double wrapping (namespace of a namespace) is unwrapped too.
+  assert.equal(createT({ default: { default: enUS } }, null)('ui.admin.loading'), 'Loading default policy…');
+  // A plain catalog is left alone, and a wrapper whose default is not a catalog is not unwrapped.
+  assert.equal(lookup(enUS, 'ui.admin.loading'), 'Loading default policy…');
+  assert.equal(lookup({ default: { x: 1 } }, 'ui.admin.loading'), null);
+});
+
+test('src/frontend/i18n.jsx imports the generated catalog module, not a raw .json file', () => {
+  const src = readFileSync(join(frontendDir, 'i18n.jsx'), 'utf8');
+  assert.match(src, /import \{ enUS as en \} from '\.\.\/generated\/en-us';/);
+  assert.doesNotMatch(src, /from\s+['"][^'"]+\.json['"]/);
+  assert.doesNotMatch(src, /locales\/en-US\.json['"]/);
+  for (const { name, text } of jsxSources) {
+    assert.doesNotMatch(text, /from\s+['"][^'"]+\.json['"]/, name + ' imports a raw .json file');
+  }
+});

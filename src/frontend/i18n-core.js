@@ -12,8 +12,30 @@ const PLACEHOLDER = /\{([A-Za-z0-9_]+)\}/g;
 /** A bare dotted translation key such as `ui.project.headingFor`. */
 const KEY_LIKE = /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)+$/;
 
+const isObject = (value) => value !== null && typeof value === 'object';
+
+/** True when an object looks like one of our catalogs (top-level `ui` or `app` sections). */
+const isCatalog = (value) => isObject(value) && (isObject(value.ui) || isObject(value.app));
+
+/**
+ * Defensive unwrap of a module namespace object. Some bundlers hand back `{ default: catalog }`
+ * instead of the catalog itself; if the value has a `default` catalog and no `ui`/`app` of its own,
+ * follow `default` (including a wrapper of a wrapper) until a catalog is reached. Anything else is returned unchanged.
+ */
+export const unwrapCatalog = (catalog) => {
+  let node = catalog;
+  for (let depth = 0; depth < 2; depth += 1) {
+    if (!isObject(node) || isCatalog(node) || !isObject(node.default)) {
+      break;
+    }
+    node = node.default;
+  }
+  return node;
+};
+
 /** Dot-path lookup in a nested catalog. Returns the string or null. */
 export const lookup = (catalog, key) => {
+  catalog = unwrapCatalog(catalog);
   if (!catalog || typeof key !== 'string' || !key) {
     return null;
   }
@@ -74,7 +96,8 @@ export const catalogKeys = (catalog, prefix = '') => {
  * @param {object} catalog
  * @param {((key: string, fallback: string) => string) | null} [forgeT]
  */
-export const createT = (catalog, forgeT = null) => {
+export const createT = (rawCatalog, forgeT = null) => {
+  const catalog = unwrapCatalog(rawCatalog);
   const t = (key, vars) => {
     const fallback = lookup(catalog, key) ?? key;
     let raw = fallback;
