@@ -1,35 +1,75 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button, Inline, SectionMessage, Stack, Text } from '@forge/react';
 import { rovo } from '@forge/bridge';
 import { checkRovoEnabled, openAgent } from './agent-prompts';
+import { createLatestGate } from './shared';
 import { useT } from './i18n';
 
-/** Shared state for every Ask-the-agent button on a page: is Rovo on, and the last open error. */
-export const useRovoAgent = () => {
+/**
+ * Shared state for every Ask-the-agent button on a page: is Rovo on, whether an open request is
+ * currently in flight, and the last open error.
+ *
+ * `contextKey` (issueKey or projectKey) scopes transient error and in-flight state to the active
+ * Jira view so navigating to another issue or project clears stale errors and ignores late failures.
+ */
+export const useRovoAgent = (contextKey = undefined) => {
   const [enabled, setEnabled] = useState(false);
   const [error, setError] = useState(null);
+  const [opening, setOpening] = useState(false);
+  const aliveRef = useRef(true);
+  const openingRef = useRef(false);
+  const openGate = useRef(null);
+  if (!openGate.current) {
+    openGate.current = createLatestGate();
+  }
+
   useEffect(() => {
-    let alive = true;
+    aliveRef.current = true;
     checkRovoEnabled(rovo).then((value) => {
-      if (alive) {
+      if (aliveRef.current) {
         setEnabled(value);
       }
     });
     return () => {
-      alive = false;
+      aliveRef.current = false;
+      openGate.current.begin();
+      openingRef.current = false;
     };
   }, []);
-  const ask = async (prompt) => {
+
+  useEffect(() => {
+    openGate.current.begin();
+    openingRef.current = false;
+    setOpening(false);
     setError(null);
-    const result = await openAgent(rovo, prompt);
-    if (!result.ok) {
-      if (result.reason === 'rovo_disabled') {
-        setEnabled(false);
+  }, [contextKey]);
+
+  const ask = async (prompt) => {
+    if (openingRef.current) {
+      return;
+    }
+    openingRef.current = true;
+    const token = openGate.current.begin();
+    setOpening(true);
+    setError(null);
+    try {
+      const result = await openAgent(rovo, prompt);
+      if (!result.ok) {
+        if (result.reason === 'rovo_disabled' && aliveRef.current) {
+          setEnabled(false);
+        }
+        if (openGate.current.isCurrent(token)) {
+          setError(result);
+        }
       }
-      setError(result);
+    } finally {
+      if (openGate.current.isCurrent(token)) {
+        openingRef.current = false;
+        setOpening(false);
+      }
     }
   };
-  return { enabled, error, ask };
+  return { enabled, error, opening, ask };
 };
 
 /**
@@ -50,7 +90,12 @@ export const AskAgent = ({ agent, prompts }) => {
           <Text>{t('ui.agent.intro')}</Text>
           <Inline space="space.100" shouldWrap>
             {prompts.map((item) => (
-              <Button key={item.id} appearance="subtle" onClick={() => agent.ask(item.prompt)}>
+              <Button
+                key={item.id}
+                appearance="subtle"
+                isDisabled={Boolean(agent.opening)}
+                onClick={() => agent.ask(item.prompt)}
+              >
                 {t(item.labelKey)}
               </Button>
             ))}
@@ -70,7 +115,11 @@ export const AskAgentAboutReceipt = ({ agent, item }) => {
   }
   return (
     <Inline>
-      <Button appearance="subtle" onClick={() => agent.ask(item.prompt)}>
+      <Button
+        appearance="subtle"
+        isDisabled={Boolean(agent.opening)}
+        onClick={() => agent.ask(item.prompt)}
+      >
         {t(item.labelKey)}
       </Button>
     </Inline>

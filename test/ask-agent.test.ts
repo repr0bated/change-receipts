@@ -220,17 +220,17 @@ test('UI wiring: panel and project page render the agent buttons; the component 
   const panel = read('src/frontend/index.jsx');
   assert.match(panel, /<AskAgent agent=\{agent\} prompts=\{issueAgentPrompts\(issueKey, \{ pendingCount \}\)\} \/>/);
   assert.match(panel, /<AskAgentAboutReceipt agent=\{agent\} item=\{receiptAgentPrompt\(issueKey, receipt\)\} \/>/);
-  assert.match(panel, /const agent = useRovoAgent\(\);/);
+  assert.match(panel, /const agent = useRovoAgent\(context\?\.extension\?\.issue\?\.key \?\? null\);/);
   const project = read('src/frontend/project.jsx');
   assert.match(project, /<AskAgent agent=\{agent\} prompts=\{projectAgentPrompts\(projectKey,/);
-  assert.match(project, /const agent = useRovoAgent\(\);/);
+  assert.match(project, /const agent = useRovoAgent\(context\?\.extension\?\.project\?\.key \?\? null\);/);
   const component = read('src/frontend/ask-agent.jsx');
   assert.match(component, /import \{ rovo \} from '@forge\/bridge';/);
   assert.ok(!/invoke\(/.test(component), 'opening the agent never calls a resolver');
   assert.ok(!/rovo\.open\(/.test(component), 'rovo.open only goes through openAgent');
   // The hook runs before any early return in both apps (rules of hooks).
   for (const [name, text] of [['index.jsx', panel], ['project.jsx', project]] as const) {
-    const hook = text.indexOf('const agent = useRovoAgent();');
+    const hook = text.indexOf('const agent = useRovoAgent(');
     const firstReturn = text.indexOf('\n    return (');
     assert.ok(hook > 0 && hook < firstReturn, name + ' calls useRovoAgent before returning');
   }

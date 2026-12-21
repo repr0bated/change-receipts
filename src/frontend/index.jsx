@@ -75,7 +75,7 @@ const App = () => {
   const [access, setAccess] = useState(null);
   const [checkingAccess, setCheckingAccess] = useState(false);
   const t = useT();
-  const agent = useRovoAgent();
+  const agent = useRovoAgent(context?.extension?.issue?.key ?? null);
   // Callbacks read the latest translator through a ref so the locale arriving does not re-run the initial load.
   const tRef = useRef(t);
   tRef.current = t;

@@ -80,7 +80,7 @@ const App = () => {
   const [chain, setChain] = useState(null);
   const [verifying, setVerifying] = useState(false);
   const t = useT();
-  const agent = useRovoAgent();
+  const agent = useRovoAgent(context?.extension?.project?.key ?? null);
   // Callbacks read the latest translator through a ref so the locale arriving does not re-run the initial load.
   const tRef = useRef(t);
   tRef.current = t;
